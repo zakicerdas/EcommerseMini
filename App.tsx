@@ -1,11 +1,10 @@
-import "react-native-gesture-handler"; 
-import React from "react";
 import { NavigationContainer } from "@react-navigation/native";
-import BottomTabs from "./navigation/BottomTabs";
 import { FavoritesProvider } from "./context/FavoritesContext";
 import { AuthProvider, useAuth } from "./context/AuthContext";
+import { CartProvider } from "./context/CartContext";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import LoginScreen from "./screens/Auth/LoginScreen";
+import DrawerNavigator from "./navigation/drawerNavigator";
 
 const Stack = createNativeStackNavigator();
 
@@ -22,7 +21,7 @@ function AppNavigator() {
       ) : (
         <Stack.Screen 
           name="Main" 
-          component={BottomTabs} 
+          component={DrawerNavigator}
         />
       )}
     </Stack.Navigator>
@@ -32,11 +31,13 @@ function AppNavigator() {
 export default function App() {
   return (
     <AuthProvider>
-      <FavoritesProvider>
-        <NavigationContainer>
-          <AppNavigator/>
-        </NavigationContainer>
-      </FavoritesProvider>
+      <CartProvider>
+        <FavoritesProvider>
+          <NavigationContainer>
+            <AppNavigator/>
+          </NavigationContainer>
+        </FavoritesProvider>
+      </CartProvider>
     </AuthProvider> 
   );
 }

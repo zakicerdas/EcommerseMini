@@ -7,9 +7,6 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <View style={styles.header}>
-        <Text style={styles.title}>🛒 Mini Store</Text>
-      </View>
 
       <View style={styles.tabsContainer}>
         <TopTabs />

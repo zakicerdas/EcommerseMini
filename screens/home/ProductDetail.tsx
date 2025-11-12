@@ -1,8 +1,9 @@
 import React from "react";
-import { View, Text, Image, StyleSheet, ScrollView, TouchableOpacity } from "react-native";
+import { View, Text, Image, StyleSheet, ScrollView, TouchableOpacity, Alert } from "react-native";
 import { RouteProp, useRoute } from "@react-navigation/native";
 import { Product } from "../../types/products";
 import { useFavorites } from "../../context/FavoritesContext";
+import { useCart } from "../../context/CartContext";
 import { formatPriceUSD } from "../../utils/format";
 import { HomeStackParamList } from "../../navigation/HomeStack";
 
@@ -13,6 +14,12 @@ export default function ProductDetail() {
   const { product } = route.params;
 
   const { toggleFavorite, isFavorite } = useFavorites();
+  const { addToCart } = useCart();
+
+  const handleAddToCart = () => {
+    addToCart(product);
+    Alert.alert("Success", "Product added to cart!");
+  };
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
@@ -31,6 +38,13 @@ export default function ProductDetail() {
         </Text>
 
         <Text style={styles.description}>{product.description}</Text>
+
+        <TouchableOpacity
+          style={styles.addToCartButton}
+          onPress={handleAddToCart}
+        >
+          <Text style={styles.addToCartText}>🛒 Add to Cart</Text>
+        </TouchableOpacity>
 
         <TouchableOpacity
           style={[
@@ -84,8 +98,20 @@ const styles = StyleSheet.create({
     color: "#333",
     lineHeight: 22,
   },
-  favBtn: {
+  addToCartButton: {
+    backgroundColor: "#1E90FF",
+    padding: 15,
+    borderRadius: 8,
+    alignItems: "center",
     marginTop: 20,
+  },
+  addToCartText: {
+    color: "white",
+    fontSize: 16,
+    fontWeight: "bold",
+  },
+  favBtn: {
+    marginTop: 10,
     paddingVertical: 12,
     borderRadius: 8,
     alignItems: "center",
