@@ -7,9 +7,10 @@ import { formatPriceUSD } from "../utils/format";
 type Props = {
   product: Product;
   containerWidth: number;
+  onPress?: () => void;
 };
 
-export default function ProductCard({ product, containerWidth }: Props) {
+export default function ProductCard({ product, containerWidth, onPress }: Props) {
   const { toggleFavorite, isFavorite } = useFavorites();
 
   const imageSize = Math.round(containerWidth * 0.28);
@@ -18,7 +19,7 @@ export default function ProductCard({ product, containerWidth }: Props) {
 
   return (
     <View style={[styles.wrapper, { width: containerWidth, padding }]}>
-      <TouchableOpacity activeOpacity={0.9} style={styles.touchable}>
+      <TouchableOpacity activeOpacity={0.9} style={styles.touchable} onPress={onPress}>
         <View style={styles.row}>
           <Image
             source={{ uri: product.image }}
