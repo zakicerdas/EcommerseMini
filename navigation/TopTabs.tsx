@@ -8,28 +8,36 @@ import { useAuth } from "../context/AuthContext";
 
 const Tab = createMaterialTopTabNavigator();
 
+interface DummyJsonCategory {
+  slug: string;
+  name: string;
+  url: string;
+}
+
 export default function TopTabs(){
   const { isAuthenticated } = useAuth();
-  const { data: categories, loading, error } = useFetch<string[]>(PRODUCT_CATEGORIES_URL);
+  
+  const { data: categoriesResponse, loading, error } = useFetch<DummyJsonCategory[]>(PRODUCT_CATEGORIES_URL);
 
-  console.log('Categories data:', categories);
-  console.log('Is array?', Array.isArray(categories));
+  console.log('Categories data:', categoriesResponse);
+  console.log('Is array?', Array.isArray(categoriesResponse));
 
-   if (!isAuthenticated) {
+  if (!isAuthenticated) {
     return (
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
         <Text>Please login to access this content</Text>
       </View>
     );
   }
-  
 
   const tabs = useMemo(() => {
-    if (!categories || !Array.isArray(categories)) {
+    if (!categoriesResponse || !Array.isArray(categoriesResponse)) {
       return ["all"];
     }
-    return ["all", ...categories];
-  }, [categories]);
+    
+    const categorySlugs = categoriesResponse.map(cat => cat.slug);
+    return ["all", ...categorySlugs];
+  }, [categoriesResponse]);
 
   if (loading) {
     return (
@@ -58,13 +66,17 @@ export default function TopTabs(){
         tabBarStyle: { backgroundColor: "#fff" },
       }}
     >
-      {tabs.map((cat) => (
+      {tabs.map((categorySlug) => (
         <Tab.Screen
-          key={cat}
-          name={cat}
+          key={categorySlug}
+          name={categorySlug}
           component={CategoryScreen}
-          initialParams={{ category: cat }}
-          options={{ title: cat === "all" ? "All" : cat }}
+          initialParams={{ category: categorySlug }}
+          options={{ 
+            title: categorySlug === "all" ? "All" : 
+                   // 🎯 Cari display name dari response
+                   categoriesResponse?.find(cat => cat.slug === categorySlug)?.name || categorySlug
+          }}
         />
       ))}
     </Tab.Navigator>

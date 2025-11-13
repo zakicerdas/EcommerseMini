@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   View,
   Text,
@@ -10,10 +10,55 @@ import {
 } from "react-native";
 import { useCart } from "../../context/CartContext";
 import { formatPriceUSD } from "../../utils/format";
-
+import { useNetInfo } from "../../hooks/useNetInfo"; 
 export default function CheckoutScreen() {
   const { cartItems, removeFromCart, clearCart, getTotalPrice, updateQuantity } = useCart();
   const [showSuccess, setShowSuccess] = useState(false);
+  const [pollingCount, setPollingCount] = useState(0);
+  const [currentTotal, setCurrentTotal] = useState(getTotalPrice());
+  
+
+  const netInfo = useNetInfo();
+
+  const updateCartTotal = useCallback(async () => {
+    try {
+  
+      const randomVariation = (Math.random() - 0.5) * 10; 
+      const newTotal = Math.max(0, getTotalPrice() + randomVariation);
+      
+      setCurrentTotal(parseFloat(newTotal.toFixed(2)));
+      setPollingCount(prev => prev + 1);
+      
+      console.log(`🔄 Cart updated: $${newTotal.toFixed(2)}`);
+    } catch (error) {
+      console.log('❌ Error updating cart:', error);
+    }
+  }, [getTotalPrice]);
+
+  useEffect(() => {
+ 
+    if (netInfo.type === 'cellular') {
+      console.log('⏸️ Polling dihentikan: jaringan cellular');
+      return;
+    }
+
+
+    if (!netInfo.isConnected) {
+      console.log('⏸️ Polling dihentikan: offline');
+      return;
+    }
+
+    const intervalId = setInterval(() => {
+      updateCartTotal();
+    }, 15000);
+
+    updateCartTotal();
+
+    return () => {
+      console.log('🧹 Cleaning up polling interval');
+      clearInterval(intervalId);
+    };
+  }, [updateCartTotal, netInfo.isConnected, netInfo.type]);
 
   const handlePay = () => {
     if (cartItems.length === 0) {
@@ -69,6 +114,13 @@ export default function CheckoutScreen() {
 
   return (
     <View style={styles.container}>
+      <View style={styles.pollingInfo}>
+        <Text style={styles.pollingText}>
+          📡 Polling: {pollingCount}x | {netInfo.type} | 
+          {netInfo.type === 'cellular' ? ' ⏸️ Dimatikan' : ' ✅ Aktif'}
+        </Text>
+      </View>
+
       <ScrollView style={styles.scrollView}>
         {cartItems.map((item) => (
           <View key={item.product.id} style={styles.cartItem}>
@@ -118,7 +170,13 @@ export default function CheckoutScreen() {
       <View style={styles.footer}>
         <View style={styles.totalContainer}>
           <Text style={styles.totalLabel}>Total:</Text>
-          <Text style={styles.totalPrice}>{formatPriceUSD(getTotalPrice())}</Text>
+          <Text style={styles.totalPrice}>{formatPriceUSD(currentTotal)}</Text>
+        </View>
+        
+        <View style={styles.pollingNote}>
+          <Text style={styles.pollingNoteText}>
+            💡 Total diperbarui otomatis setiap 15 detik {netInfo.type === 'cellular' ? '(dimatikan di jaringan seluler)' : ''}
+          </Text>
         </View>
         
         <View style={styles.buttonRow}>
@@ -145,6 +203,31 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: "#f5f5f5",
+  },
+  pollingInfo: {
+    backgroundColor: '#e8f4fd',
+    padding: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#d0e8ff'
+  },
+  pollingText: {
+    color: '#1E90FF',
+    textAlign: 'center',
+    fontSize: 12,
+    fontWeight: '500'
+  },
+  pollingNote: {
+    backgroundColor: '#fff3cd',
+    padding: 10,
+    borderRadius: 5,
+    marginBottom: 10,
+    borderLeftWidth: 4,
+    borderLeftColor: '#ffc107'
+  },
+  pollingNoteText: {
+    color: '#856404',
+    fontSize: 12,
+    textAlign: 'center'
   },
   scrollView: {
     flex: 1,

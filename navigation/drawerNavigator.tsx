@@ -27,7 +27,7 @@ function CustomDrawerContent({ navigation }: any) {
 
       <TouchableOpacity
         style={styles.drawerItem}
-        onPress={() => navigation.navigate("Main")}
+        onPress={() => navigation.navigate("Home")}
       >
         <Text style={styles.drawerText}>🏠 Home</Text>
       </TouchableOpacity>
@@ -60,11 +60,20 @@ function CustomDrawerContent({ navigation }: any) {
   );
 }
 
-function HeaderRightWithCart() {
+function HeaderLeftWithCartAndMenu({ navigation }: any) {
   const { getTotalItems } = useCart();
   
   return (
-    <View style={styles.headerCart}>
+    <View style={styles.headerLeftContainer}>
+      {/* Hamburger Menu */}
+      <TouchableOpacity 
+        style={styles.menuButton}
+        onPress={() => navigation.openDrawer()}
+      >
+        <Text style={styles.menuIcon}>☰</Text>
+      </TouchableOpacity>
+
+      {/* Cart Badge */}
       {getTotalItems() > 0 && (
         <View style={styles.headerBadge}>
           <Text style={styles.headerBadgeText}>{getTotalItems()}</Text>
@@ -80,7 +89,8 @@ export default function DrawerNavigator() {
       drawerContent={(props) => <CustomDrawerContent {...props} />}
       screenOptions={{
         headerShown: true,
-        drawerPosition: "right",
+        drawerPosition: "left",
+        drawerType: "front",
         headerStyle: {
           backgroundColor: "#1E90FF",
         },
@@ -88,26 +98,35 @@ export default function DrawerNavigator() {
         headerTitleStyle: {
           fontWeight: "bold",
         },
+        drawerStyle: {
+          width: 300,
+        },
+        // Hapus headerLeft dari sini, pindah ke masing-masing screen
       }}
     >
       <Drawer.Screen 
-        name="Main" 
+        name="Home" 
         component={BottomTabs}
-        options={{ 
+        options={({ navigation }) => ({ 
           title: "Mini Store",
-          headerRight: () => <HeaderRightWithCart />
-        }}
+          headerLeft: () => <HeaderLeftWithCartAndMenu navigation={navigation} />
+        })}
       />
       <Drawer.Screen 
         name="Profile" 
         component={ProfileScreen}
-        options={{ title: "Profile" }}
+        options={({ navigation }) => ({ 
+          title: "Profile",
+          headerLeft: () => <HeaderLeftWithCartAndMenu navigation={navigation} />
+        })}
       />
       <Drawer.Screen 
         name="Checkout" 
         component={CheckoutScreen}
-        options={{ title: "Checkout" }}
-        
+        options={({ navigation }) => ({ 
+          title: "Checkout",
+          headerLeft: () => <HeaderLeftWithCartAndMenu navigation={navigation} />
+        })}
       />
     </Drawer.Navigator>
   );
@@ -175,8 +194,19 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "bold",
   },
-  headerCart: {
+  headerLeftContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginLeft: 15,
+  },
+  menuButton: {
     marginRight: 15,
+    padding: 5,
+  },
+  menuIcon: {
+    fontSize: 20,
+    color: "white",
+    fontWeight: "bold",
   },
   headerBadge: {
     backgroundColor: "red",
