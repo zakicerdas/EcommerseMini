@@ -1,7 +1,8 @@
 import axios from 'axios';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { AxiosRequestConfig } from 'axios';
 import apiClient from '../api/axiosConfig';
+import { useNetInfo } from './useNetInfo';
 
 export function useFetch<T = any>(
   url: string, 
@@ -10,59 +11,72 @@ export function useFetch<T = any>(
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  
+  const netInfo = useNetInfo();
 
-  useEffect(() => {
+  const fetchData = useCallback(async () => {
     const source = axios.CancelToken.source();
     let isMounted = true;
 
-    const fetchData = async () => {
-      try {
-        if (!isMounted) return;
-        
-        setLoading(true);
-        setError(null);
+    try {
+      if (!isMounted) return;
+      
+      setLoading(true);
+      setError(null);
 
-        // 🎯 Timeout 7 detik sesuai modul (soal a)
-        const response = await apiClient.get<T>(url, {
-          cancelToken: source.token,
-          timeout: 7000,
-          ...config
-        });
+      const response = await apiClient.get<T>(url, {
+        cancelToken: source.token,
+        timeout: 8000,
+        ...config
+      });
 
-        if (isMounted) {
-          setData(response.data);
-        }
-        
-      } catch (err: any) {
-        if (!isMounted) return;
-        
-        if (axios.isCancel(err)) {
-          setError('Request dibatalkan');
-        } else if (err.code === 'ECONNABORTED') {
-          setError('Request timeout - terlalu lama');
-        } else if (err.response) {
-          setError(`Server Error: ${err.response.status}`);
-        } else if (err.request) {
-          setError('Network Error: Tidak dapat terhubung');
-        } else {
-          setError(err.message || 'Terjadi kesalahan');
-        }
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
+      if (isMounted) {
+        setData(response.data);
       }
-    };
+      
+    } catch (err: any) {
+      if (!isMounted) return;
+      
+      let errorMessage = 'Gagal memuat data';
+      
+      if (axios.isCancel(err)) {
+        return;
+      } else if (err.code === 'ECONNABORTED') {
+        errorMessage = 'Request timeout';
+      } else if (err.response) {
+        errorMessage = `Error ${err.response.status}`;
+      } else if (err.request) {
+        errorMessage = 'Tidak dapat terhubung ke server';
+      }
 
-    fetchData();
+      setError(errorMessage);
+      
+    } finally {
+      if (isMounted) {
+        setLoading(false);
+      }
+    }
 
     return () => {
-      isMounted = false;
       source.cancel('Component unmounted');
     };
   }, [url, config]);
 
-  return { data, loading, error };
+  const retry = useCallback(() => {
+    setError(null);
+    fetchData();
+  }, [fetchData]);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+
+  return { 
+    data, 
+    loading, 
+    error, 
+    retry
+  };
 }
 
 export default useFetch;

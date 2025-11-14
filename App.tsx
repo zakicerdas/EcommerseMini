@@ -5,6 +5,7 @@ import { CartProvider } from "./context/CartContext";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import LoginScreen from "./screens/Auth/LoginScreen";
 import DrawerNavigator from "./navigation/drawerNavigator";
+import ErrorBoundary from "./components/errorBoundary";
 
 const Stack = createNativeStackNavigator();
 
@@ -30,6 +31,7 @@ function AppNavigator() {
 
 export default function App() {
   return (
+  <ErrorBoundary>
     <AuthProvider>
       <CartProvider>
         <FavoritesProvider>
@@ -39,5 +41,6 @@ export default function App() {
         </FavoritesProvider>
       </CartProvider>
     </AuthProvider> 
+  </ErrorBoundary>
   );
 }
