@@ -1,5 +1,4 @@
-// CategoryScreen.tsx
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useEffect } from "react";
 import { 
   View, 
   Text, 
@@ -8,9 +7,7 @@ import {
   StyleSheet, 
   useWindowDimensions,
   TouchableOpacity,
-  Alert 
 } from "react-native";
-import { Product } from "../../types/products";
 import ProductCard from "../../components/productCards";
 import { useFetch } from "../../hooks/useFetch";
 import { PRODUCTS_URL } from "../../api/endpoint";
@@ -19,25 +16,52 @@ import type { HomeStackParamList } from "../../navigation/HomeStack";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useNetInfo } from "../../hooks/useNetInfo"; 
 import ErrorBoundary from "../../components/ErrorBoundary"; 
+import { StorageHelper } from "../../utils/storageHelper";
 
 type NavProp = NativeStackNavigationProp<HomeStackParamList, "HomeMain">;
 
 export default function CategoryScreen({ route }: { route: any }) {
   const category = route?.params?.category ?? "all";
   const [retryCount, setRetryCount] = useState(0);
+  const [cachedProducts, setCachedProducts] = useState<any[] | null>(null);
+  const [usingCache, setUsingCache] = useState(false);
 
   const url = useMemo(() => {
     if (!category || category === "all") return PRODUCTS_URL;
     return `${PRODUCTS_URL}/category/${encodeURIComponent(category)}`;
   }, [category]);
 
-  const { data: products, loading, error } = useFetch<any>(url);
+  const { data: apiProducts, loading, error, retry } = useFetch<any>(url);
   
   const netInfo = useNetInfo();
   
   const { width } = useWindowDimensions();
   const navigation = useNavigation<NavProp>();
 
+  useEffect(() => {
+    checkProductsCache();
+  }, [category]);
+
+
+  useEffect(() => {
+    if (apiProducts?.products && !usingCache) {
+      StorageHelper.saveProductsCache(apiProducts.products, category);
+    }
+  }, [apiProducts, category, usingCache]);
+
+  const checkProductsCache = async () => {
+    const cached = await StorageHelper.getProductsCache(category);
+    if (cached) {
+      setCachedProducts(cached);
+      setUsingCache(true);
+    } else {
+      setCachedProducts(null);
+      setUsingCache(false);
+    }
+  };
+
+  const displayProducts = usingCache ? cachedProducts : (apiProducts?.products ?? []);
+  
   const numColumns = useMemo(() => {
     if (width >= 1000) return 3;
     if (width >= 700) return 2;
@@ -59,32 +83,82 @@ export default function CategoryScreen({ route }: { route: any }) {
       const delay = Math.pow(2, retryCount) * 1000;
       setRetryCount(prev => prev + 1);
       setTimeout(() => {
-        setRetryCount(0); 
+        retry(); 
       }, delay);
     }
   };
 
-  // Offline state
+  const forceRefresh = async () => {
+    await StorageHelper.getProductsCache(category); 
+    setUsingCache(false);
+    setRetryCount(0);
+    retry();
+  };
+
   if (!netInfo.isConnected || !netInfo.isInternetReachable) {
+    const hasCache = cachedProducts && cachedProducts.length > 0;
+    
     return (
       <View style={styles.center}>
         <Text style={styles.offlineEmoji}>📶</Text>
         <Text style={styles.offlineTitle}>Anda sedang Offline</Text>
-        <Text style={styles.offlineText}>
-          Tidak dapat memuat produk. Cek koneksi internet Anda.
-        </Text>
-        <Text style={styles.connectionText}>
-          Status: {netInfo.type} | {netInfo.isInternetReachable ? 'Reachable' : 'Unreachable'}
-        </Text>
+        
+        {hasCache ? (
+          <>
+            <Text style={styles.offlineText}>
+              Menampilkan {cachedProducts.length} produk dari cache
+            </Text>
+            <TouchableOpacity style={styles.retryButton} onPress={forceRefresh}>
+              <Text style={styles.retryButtonText}>Coba Refresh</Text>
+            </TouchableOpacity>
+            
+
+            <View style={styles.offlineProductList}>
+              <FlatList
+                contentContainerStyle={{ 
+                  paddingHorizontal: horizontalPadding, 
+                  paddingTop: 12, 
+                  paddingBottom: 32 
+                }}
+                data={cachedProducts}
+                keyExtractor={(item) => String(item.id)}
+                renderItem={({ item }) => (
+                  <ProductCard
+                    product={item}
+                    containerWidth={itemWidth}
+                    onPress={() => navigation.navigate("ProductDetail", { product: item })}
+                  />
+                )}
+                numColumns={numColumns}
+                key={numColumns}
+                columnWrapperStyle={numColumns > 1 ? { 
+                  justifyContent: "space-between", 
+                  marginBottom: gap 
+                } : undefined}
+              />
+            </View>
+          </>
+        ) : (
+          <>
+            <Text style={styles.offlineText}>
+              Tidak dapat memuat produk. Cek koneksi internet Anda.
+            </Text>
+            <Text style={styles.connectionText}>
+              Status: {netInfo.type} | {netInfo.isInternetReachable ? 'Reachable' : 'Unreachable'}
+            </Text>
+          </>
+        )}
       </View>
     );
   }
 
-  if (loading) {
+  if (loading && !usingCache) {
     return (
       <View style={styles.center}>
         <ActivityIndicator size="large" color="#1E90FF" />
-        <Text style={styles.loadingText}>Memuat produk...</Text>
+        <Text style={styles.loadingText}>
+          {usingCache ? "Memuat dari cache..." : "Memuat produk..."}
+        </Text>
         {retryCount > 0 && (
           <Text style={styles.retryText}>
             Mencoba ulang... ({retryCount}/3)
@@ -94,31 +168,71 @@ export default function CategoryScreen({ route }: { route: any }) {
     );
   }
 
-  if (error) {
+  if (error && !usingCache) {
+    const hasCache = cachedProducts && cachedProducts.length > 0;
+    
     return (
       <View style={styles.center}>
         <Text style={styles.errorEmoji}>😢</Text>
         <Text style={styles.errorTitle}>Gagal Memuat Produk</Text>
         <Text style={styles.errorText}>{String(error)}</Text>
         
-        {retryCount < 3 ? (
-          <TouchableOpacity style={styles.retryButton} onPress={handleRetry}>
-            <Text style={styles.retryButtonText}>
-              Coba Lagi ({retryCount + 1}/3)
+        {hasCache ? (
+          <>
+            <Text style={styles.cacheAvailableText}>
+              📦 Menampilkan {cachedProducts.length} produk dari cache
             </Text>
-          </TouchableOpacity>
-        ) : (
-          <View style={styles.maxRetryContainer}>
-            <Text style={styles.maxRetryText}>
-              Sudah mencoba 3 kali. Coba lagi nanti.
-            </Text>
-            <TouchableOpacity 
-              style={styles.retryButton} 
-              onPress={() => setRetryCount(0)}
-            >
-              <Text style={styles.retryButtonText}>Coba Sekarang</Text>
+            <TouchableOpacity style={styles.retryButton} onPress={forceRefresh}>
+              <Text style={styles.retryButtonText}>Coba Muat Data Baru</Text>
             </TouchableOpacity>
-          </View>
+            
+            <View style={styles.offlineProductList}>
+              <FlatList
+                contentContainerStyle={{ 
+                  paddingHorizontal: horizontalPadding, 
+                  paddingTop: 12, 
+                  paddingBottom: 32 
+                }}
+                data={cachedProducts}
+                keyExtractor={(item) => String(item.id)}
+                renderItem={({ item }) => (
+                  <ProductCard
+                    product={item}
+                    containerWidth={itemWidth}
+                    onPress={() => navigation.navigate("ProductDetail", { product: item })}
+                  />
+                )}
+                numColumns={numColumns}
+                key={numColumns}
+                columnWrapperStyle={numColumns > 1 ? { 
+                  justifyContent: "space-between", 
+                  marginBottom: gap 
+                } : undefined}
+              />
+            </View>
+          </>
+        ) : (
+          <>
+            {retryCount < 3 ? (
+              <TouchableOpacity style={styles.retryButton} onPress={handleRetry}>
+                <Text style={styles.retryButtonText}>
+                  Coba Lagi ({retryCount + 1}/3)
+                </Text>
+              </TouchableOpacity>
+            ) : (
+              <View style={styles.maxRetryContainer}>
+                <Text style={styles.maxRetryText}>
+                  Sudah mencoba 3 kali. Coba lagi nanti.
+                </Text>
+                <TouchableOpacity 
+                  style={styles.retryButton} 
+                  onPress={() => setRetryCount(0)}
+                >
+                  <Text style={styles.retryButtonText}>Coba Sekarang</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+          </>
         )}
       </View>
     );
@@ -136,13 +250,25 @@ export default function CategoryScreen({ route }: { route: any }) {
       }
     >
       <View style={styles.container}>
+        {usingCache && (
+          <View style={styles.cacheBanner}>
+            <Text style={styles.cacheText}>
+              📦 Menampilkan {displayProducts.length} produk dari cache
+            </Text>
+            <TouchableOpacity onPress={forceRefresh}>
+              <Text style={styles.refreshLink}>Muat data terbaru</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
         <View style={[
           styles.connectionBanner,
           { backgroundColor: netInfo.type === 'wifi' ? '#e8f4fd' : '#fff3cd' }
         ]}>
           <Text style={styles.connectionInfo}>
-            📶 {netInfo.type} | {products?.products?.length || 0} produk
-            {retryCount > 0 && ` | Retry: ${retryCount}`}
+            📶 {netInfo.type} | {displayProducts.length} produk
+            {usingCache && ' • 📦 Cache'}
+            {retryCount > 0 && ` • Retry: ${retryCount}`}
           </Text>
         </View>
 
@@ -152,7 +278,7 @@ export default function CategoryScreen({ route }: { route: any }) {
             paddingTop: 12, 
             paddingBottom: 32 
           }}
-          data={products?.products ?? []} 
+          data={displayProducts}
           keyExtractor={(item) => String(item.id)}
           renderItem={({ item }) => (
             <ProductCard
@@ -191,7 +317,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     padding: 20 
   },
-  
+  offlineProductList: {
+    flex: 1,
+    width: '100%',
+    marginTop: 20
+  },
   offlineEmoji: {
     fontSize: 50,
     marginBottom: 15
@@ -200,7 +330,8 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: 'bold',
     color: '#ff6b6b',
-    marginBottom: 10
+    marginBottom: 10,
+    textAlign: 'center'
   },
   offlineText: {
     color: "#666",
@@ -208,7 +339,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     marginBottom: 10
   },
-
   loadingText: {
     marginTop: 10,
     color: '#666',
@@ -237,6 +367,13 @@ const styles = StyleSheet.create({
     fontSize: 14,
     marginBottom: 20
   },
+  cacheAvailableText: {
+    color: '#2e7d32',
+    textAlign: 'center',
+    fontSize: 14,
+    marginBottom: 15,
+    fontWeight: '500'
+  },
   connectionText: {
     color: "#666",
     textAlign: "center",
@@ -247,9 +384,10 @@ const styles = StyleSheet.create({
   retryButton: {
     backgroundColor: '#1E90FF',
     paddingHorizontal: 20,
-    paddingVertical: 10,
+    paddingVertical: 12,
     borderRadius: 8,
-    marginTop: 10
+    marginTop: 10,
+    marginBottom: 15
   },
   retryButtonText: {
     color: 'white',
@@ -276,5 +414,23 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontSize: 12,
     fontWeight: '500'
-  }
+  },
+  cacheBanner: {
+    backgroundColor: '#e8f5e8',
+    padding: 12,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: '#c8e6c9'
+  },
+  cacheText: {
+    color: '#2e7d32',
+    fontSize: 14,
+  },
+  refreshLink: {
+    color: '#1E90FF',
+    fontWeight: '600',
+    fontSize: 14
+  },
 });

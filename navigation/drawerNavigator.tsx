@@ -13,6 +13,8 @@ function CustomDrawerContent({ navigation }: any) {
   const { user, logout } = useAuth();
   const { getTotalItems } = useCart();
 
+  const totalItems = getTotalItems ? getTotalItems() : 0;
+
   const handleLogout = () => {
     logout();
     navigation.closeDrawer();
@@ -45,9 +47,9 @@ function CustomDrawerContent({ navigation }: any) {
       >
         <View style={styles.cartItem}>
           <Text style={styles.drawerText}>🛒 Checkout</Text>
-          {getTotalItems() > 0 && (
+          {totalItems > 0 && ( // ✅ PAKAI VARIABLE YANG AMAN
             <View style={styles.badge}>
-              <Text style={styles.badgeText}>{getTotalItems()}</Text>
+              <Text style={styles.badgeText}>{totalItems}</Text>
             </View>
           )}
         </View>
@@ -63,6 +65,9 @@ function CustomDrawerContent({ navigation }: any) {
 function HeaderLeftWithCartAndMenu({ navigation }: any) {
   const { getTotalItems } = useCart();
   
+  // ✅ SAFETY CHECK - JIKA getTotalItems MASIH UNDEFINED
+  const totalItems = getTotalItems ? getTotalItems() : 0;
+
   return (
     <View style={styles.headerLeftContainer}>
       {/* Hamburger Menu */}
@@ -73,10 +78,10 @@ function HeaderLeftWithCartAndMenu({ navigation }: any) {
         <Text style={styles.menuIcon}>☰</Text>
       </TouchableOpacity>
 
-      {/* Cart Badge */}
-      {getTotalItems() > 0 && (
+      {/* Cart Badge dengan Safety Check */}
+      {totalItems > 0 && ( // ✅ PAKAI VARIABLE YANG AMAN
         <View style={styles.headerBadge}>
-          <Text style={styles.headerBadgeText}>{getTotalItems()}</Text>
+          <Text style={styles.headerBadgeText}>{totalItems}</Text>
         </View>
       )}
     </View>
@@ -101,7 +106,6 @@ export default function DrawerNavigator() {
         drawerStyle: {
           width: 300,
         },
-        // Hapus headerLeft dari sini, pindah ke masing-masing screen
       }}
     >
       <Drawer.Screen 

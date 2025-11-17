@@ -5,7 +5,7 @@ import { CartProvider } from "./context/CartContext";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import LoginScreen from "./screens/Auth/LoginScreen";
 import DrawerNavigator from "./navigation/drawerNavigator";
-import ErrorBoundary from "./components/errorBoundary";
+import ErrorBoundary from "./components/ErrorBoundary";
 
 const Stack = createNativeStackNavigator();
 

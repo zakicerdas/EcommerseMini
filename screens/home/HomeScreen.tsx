@@ -1,5 +1,5 @@
 import React from "react";
-import { SafeAreaView, View, Text, StyleSheet, TouchableOpacity } from "react-native";
+import { SafeAreaView, View, StyleSheet,  } from "react-native";
 import TopTabs from "../../navigation/TopTabs";
 
 

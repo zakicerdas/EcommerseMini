@@ -1,44 +1,41 @@
-import React, { createContext, useState, useContext, ReactNode } from 'react';
-
-interface User {
-  id: string;
-  email: string;
-  name: string;
-}
+import React, { createContext, useState, useContext, useEffect } from 'react';
+import { StorageHelper } from '../utils/storageHelper';
 
 interface AuthContextType {
-  user: User | null;
-  login: (email: string, password: string) => Promise<boolean>;
-  logout: () => void;
   isAuthenticated: boolean;
+  login: (token: string) => void;
+  logout: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  const [user, setUser] = useState<User | null>(null);
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
 
-  const login = async (email: string, password: string): Promise<boolean> => {
-    if (email && password) {
-      const userData: User = {
-        id: '1',
-        email: email,
-        name: email.split('@')[0]
-      };
-      setUser(userData);
-      return true;
+  useEffect(() => {
+    checkAuthToken();
+  }, []);
+
+  const checkAuthToken = async () => {
+    const token = await StorageHelper.getAuthToken();
+    if (token) {
+      setIsAuthenticated(true);
+      console.log('✅ Auto-login with stored token');
     }
-    return false;
   };
 
-  const logout = () => {
-    setUser(null);
+  const login = async (token: string) => {
+    await StorageHelper.saveAuthToken(token);
+    setIsAuthenticated(true);
   };
 
-  const isAuthenticated = !!user;
+  const logout = async () => {
+    await StorageHelper.clearAllData();
+    setIsAuthenticated(false);
+  };
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, isAuthenticated }}>
+    <AuthContext.Provider value={{ isAuthenticated, login, logout }}>
       {children}
     </AuthContext.Provider>
   );
@@ -46,8 +43,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
 export const useAuth = () => {
   const context = useContext(AuthContext);
-  if (context === undefined) {
-    throw new Error('useAuth must be used within an AuthProvider');
+  if (!context) {
+    throw new Error('useAuth must be used within AuthProvider');
   }
   return context;
 };

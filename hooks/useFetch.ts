@@ -42,14 +42,25 @@ export function useFetch<T = any>(
       if (axios.isCancel(err)) {
         return;
       } else if (err.code === 'ECONNABORTED') {
-        errorMessage = 'Request timeout';
+        errorMessage = 'Request timeout - coba lagi';
       } else if (err.response) {
-        errorMessage = `Error ${err.response.status}`;
+    
+        const status = err.response.status;
+        if (status === 500) {
+          errorMessage = 'Server sedang bermasalah 😢\nCoba lagi beberapa menit';
+        } else if (status === 404) {
+          errorMessage = 'Data tidak ditemukan';
+        } else if (status === 401) {
+          errorMessage = 'Harus login ulang';
+        } else {
+          errorMessage = `Error ${status}`;
+        }
       } else if (err.request) {
-        errorMessage = 'Tidak dapat terhubung ke server';
+        errorMessage = 'Tidak dapat terhubung ke server\nCek koneksi internet';
       }
 
       setError(errorMessage);
+      console.log('🔧 Debug error:', err);
       
     } finally {
       if (isMounted) {
@@ -61,6 +72,7 @@ export function useFetch<T = any>(
       source.cancel('Component unmounted');
     };
   }, [url, config]);
+
 
   const retry = useCallback(() => {
     setError(null);
