@@ -3,8 +3,8 @@ import { StorageHelper } from '../utils/storageHelper';
 
 interface AuthContextType {
   isAuthenticated: boolean;
-  login: (token: string) => void;
-  logout: () => void;
+  login: (token: string) => Promise<boolean>;
+  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -13,20 +13,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   useEffect(() => {
-    checkAuthToken();
+    checkToken();
   }, []);
 
-  const checkAuthToken = async () => {
+  const checkToken = async () => {
     const token = await StorageHelper.getAuthToken();
-    if (token) {
-      setIsAuthenticated(true);
-      console.log('✅ Auto-login with stored token');
-    }
+    setIsAuthenticated(!!token);
   };
 
-  const login = async (token: string) => {
-    await StorageHelper.saveAuthToken(token);
-    setIsAuthenticated(true);
+  const login = async (token: string): Promise<boolean> => {
+    const success = await StorageHelper.saveAuthToken(token);
+    if (success) {
+      setIsAuthenticated(true);
+    }
+    return success;
   };
 
   const logout = async () => {

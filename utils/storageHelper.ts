@@ -1,37 +1,48 @@
-
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Keychain from 'react-native-keychain';
 
 export class StorageHelper {
-
-  static saveAuthToken = async (token: string) => {
+  static saveAuthToken = async (token: string): Promise<boolean> => {
     try {
-      await AsyncStorage.setItem('@app:auth_token', token);
-      console.log('✅ Token saved');
+      await Keychain.setGenericPassword(
+        'user',
+        token,
+        { service: 'com.ecom:auth' }
+      );
+      console.log('✅ Token saved securely');
+      return true;
     } catch (error) {
       console.error('❌ Failed to save token:', error);
+      return false;
     }
   };
 
   static getAuthToken = async (): Promise<string | null> => {
     try {
-      return await AsyncStorage.getItem('@app:auth_token');
+      const credentials = await Keychain.getGenericPassword({
+        service: 'com.ecom:auth'
+      });
+      return credentials ? credentials.password : null;
     } catch (error) {
       console.error('❌ Failed to get token:', error);
       return null;
     }
   };
 
-  static removeAuthToken = async () => {
+  static removeAuthToken = async (): Promise<boolean> => {
     try {
-      await AsyncStorage.removeItem('@app:auth_token');
+      await Keychain.resetGenericPassword({
+        service: 'com.ecom:auth'
+      });
       console.log('✅ Token removed');
+      return true;
     } catch (error) {
       console.error('❌ Failed to remove token:', error);
+      return false;
     }
   };
 
-  // 💾 SIMPAN CART KE STORAGE
-  static saveCart = async (cartItems: any[]) => {
+  static saveCart = async (cartItems: any[]): Promise<void> => {
     try {
       await AsyncStorage.setItem('@app:cart', JSON.stringify(cartItems));
       console.log('✅ Cart saved:', cartItems.length, 'items');
@@ -39,7 +50,6 @@ export class StorageHelper {
       console.error('❌ Failed to save cart:', error);
     }
   };
-
 
   static getCart = async (): Promise<any[]> => {
     try {
@@ -50,9 +60,7 @@ export class StorageHelper {
       return [];
     }
   };
-
-
-  static saveProductsCache = async (products: any[], category: string = 'all') => {
+  static saveProductsCache = async (products: any[], category: string = 'all'): Promise<void> => {
     try {
       const cacheData = {
         data: products,
@@ -87,17 +95,76 @@ export class StorageHelper {
       return null;
     }
   };
-
-  static clearAllData = async () => {
+  static saveUserSettings = async (settings: any): Promise<void> => {
     try {
-      const keys = ['@app:auth_token', '@app:cart', '@app:user_settings'];
-      const allKeys = await AsyncStorage.getAllKeys();
-      const cacheKeys = allKeys.filter(key => key.startsWith('@cache:products_'));
+      await AsyncStorage.setItem('@app:user_settings', JSON.stringify(settings));
+      console.log('✅ User settings saved');
+    } catch (error) {
+      console.error('❌ Failed to save user settings:', error);
+    }
+  };
+
+  static getUserSettings = async (): Promise<any> => {
+    try {
+      const settingsString = await AsyncStorage.getItem('@app:user_settings');
+      return settingsString ? JSON.parse(settingsString) : null;
+    } catch (error) {
+      console.error('❌ Failed to get user settings:', error);
+      return null;
+    }
+  };
+
+  // =============================================
+  // 🧹 CLEANUP & MAINTENANCE
+  // =============================================
+
+  // 🗑️ HAPUS SEMUA DATA (Logout)
+  static clearAllData = async (): Promise<void> => {
+    try {
+      // Hapus dari Keychain
+      await Keychain.resetGenericPassword({ service: 'com.ecom:auth' });
       
-      await AsyncStorage.multiRemove([...keys, ...cacheKeys]);
-      console.log('✅ All app data cleared');
+      // Hapus dari AsyncStorage
+      const keys = await AsyncStorage.getAllKeys();
+      const appKeys = keys.filter(key => 
+        key.startsWith('@app:') || key.startsWith('@cache:products_')
+      );
+      
+      if (appKeys.length > 0) {
+        await AsyncStorage.multiRemove(appKeys);
+      }
+      
+      console.log('✅ All data cleared');
     } catch (error) {
       console.error('❌ Failed to clear data:', error);
+    }
+  };
+  static getStorageInfo = async (): Promise<{
+    cartItems: number;
+    hasAuth: boolean;
+    cacheCount: number;
+  }> => {
+    try {
+      const [cart, auth, allKeys] = await Promise.all([
+        this.getCart(),
+        this.getAuthToken(),
+        AsyncStorage.getAllKeys()
+      ]);
+      
+      const cacheKeys = allKeys.filter(key => key.startsWith('@cache:products_'));
+      
+      return {
+        cartItems: cart.length,
+        hasAuth: !!auth,
+        cacheCount: cacheKeys.length
+      };
+    } catch (error) {
+      console.error('❌ Failed to get storage info:', error);
+      return {
+        cartItems: 0,
+        hasAuth: false,
+        cacheCount: 0
+      };
     }
   };
 }

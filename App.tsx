@@ -6,8 +6,26 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import LoginScreen from "./screens/Auth/LoginScreen";
 import DrawerNavigator from "./navigation/drawerNavigator";
 import ErrorBoundary from "./components/ErrorBoundary";
+import { Text } from "react-native";
+import use
 
 const Stack = createNativeStackNavigator();
+
+const linking = {
+  prefixes: ['ecommerceapp://'],
+  config: {
+    screens: {
+      App: {
+        screens: {
+          Home: 'Home',
+          ProductDetail: 'product/:id',
+          Profile: 'profile',
+        },
+      },
+    },
+  },
+};
+
 
 function AppNavigator() {
   const { isAuthenticated } = useAuth();
@@ -35,7 +53,10 @@ export default function App() {
     <AuthProvider>
       <CartProvider>
         <FavoritesProvider>
-          <NavigationContainer>
+          <NavigationContainer
+            linking={linking}
+            fallback={<Text>Loading...</Text>}
+          >
             <AppNavigator/>
           </NavigationContainer>
         </FavoritesProvider>
