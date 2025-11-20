@@ -11,6 +11,7 @@ export function useFetch<T = any>(
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState<number>(0); // ✅ Tambah state untuk retry count
   
   const netInfo = useNetInfo();
 
@@ -32,6 +33,7 @@ export function useFetch<T = any>(
 
       if (isMounted) {
         setData(response.data);
+        setRetryCount(0); 
       }
       
     } catch (err: any) {
@@ -44,7 +46,6 @@ export function useFetch<T = any>(
       } else if (err.code === 'ECONNABORTED') {
         errorMessage = 'Request timeout - coba lagi';
       } else if (err.response) {
-    
         const status = err.response.status;
         if (status === 500) {
           errorMessage = 'Server sedang bermasalah 😢\nCoba lagi beberapa menit';
@@ -57,6 +58,18 @@ export function useFetch<T = any>(
         }
       } else if (err.request) {
         errorMessage = 'Tidak dapat terhubung ke server\nCek koneksi internet';
+      }
+      if (retryCount < 3) {
+        const delay = Math.pow(2, retryCount) * 1000; 
+        console.log(`🔄 Retrying in ${delay}ms... (Attempt ${retryCount + 1}/3)`);
+        
+        setTimeout(() => {
+          if (isMounted) {
+            setRetryCount(prev => prev + 1);
+          }
+        }, delay);
+        
+        return; 
       }
 
       setError(errorMessage);
@@ -71,11 +84,12 @@ export function useFetch<T = any>(
     return () => {
       source.cancel('Component unmounted');
     };
-  }, [url, config]);
+  }, [url, config, retryCount]);
 
 
   const retry = useCallback(() => {
     setError(null);
+    setRetryCount(0);
     fetchData();
   }, [fetchData]);
 
@@ -85,9 +99,11 @@ export function useFetch<T = any>(
 
   return { 
     data, 
-    loading, 
-    error, 
-    retry
+    loading: loading && retryCount < 3, 
+    error: retryCount >= 3 ? error : null, 
+    retry,
+    retryCount,
+    maxRetries: 3 
   };
 }
 

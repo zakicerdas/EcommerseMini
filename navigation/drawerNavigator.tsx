@@ -24,7 +24,6 @@ function CustomDrawerContent({ navigation }: any) {
     <View style={styles.drawerContainer}>
       <View style={styles.userSection}>
         <Text style={styles.userName}>Hello, {user?.name}!</Text>
-        <Text style={styles.userEmail}>{user?.email}</Text>
       </View>
 
       <TouchableOpacity

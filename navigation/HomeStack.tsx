@@ -2,11 +2,14 @@ import React from "react";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import HomeScreen from "../screens/home/HomeScreen";
 import ProductDetail from "../screens/home/ProductDetail";
-
+import { Product } from "../types/products";
 
 export type HomeStackParamList = {
   HomeMain: undefined;
-  ProductDetail: { product: import("../types/products").Product };
+  ProductDetail: { 
+    product?: Product;
+    id?: number;
+  };
 };
 
 const Stack = createNativeStackNavigator<HomeStackParamList>();

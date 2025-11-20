@@ -7,6 +7,7 @@ import {
   StyleSheet, 
   useWindowDimensions,
   TouchableOpacity,
+  RefreshControl,
 } from "react-native";
 import ProductCard from "../../components/productCards";
 import { useFetch } from "../../hooks/useFetch";
@@ -25,6 +26,7 @@ export default function CategoryScreen({ route }: { route: any }) {
   const [retryCount, setRetryCount] = useState(0);
   const [cachedProducts, setCachedProducts] = useState<any[] | null>(null);
   const [usingCache, setUsingCache] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   const url = useMemo(() => {
     if (!category || category === "all") return PRODUCTS_URL;
@@ -42,26 +44,45 @@ export default function CategoryScreen({ route }: { route: any }) {
     checkProductsCache();
   }, [category]);
 
-
   useEffect(() => {
     if (apiProducts?.products && !usingCache) {
-      StorageHelper.saveProductsCache(apiProducts.products, category);
+      StorageHelper.saveProductCache(apiProducts.products, category);
     }
   }, [apiProducts, category, usingCache]);
 
   const checkProductsCache = async () => {
-    const cached = await StorageHelper.getProductsCache(category);
-    if (cached) {
-      setCachedProducts(cached);
-      setUsingCache(true);
-    } else {
+    try {
+      const cached = await StorageHelper.getProductCache(category);
+      if (cached && cached.length > 0) {
+        setCachedProducts(cached);
+        setUsingCache(true);
+      } else {
+        setCachedProducts(null);
+        setUsingCache(false);
+      }
+    } catch (error) {
+      console.error('Error checking cache:', error);
       setCachedProducts(null);
       setUsingCache(false);
     }
   };
 
-  const displayProducts = usingCache ? cachedProducts : (apiProducts?.products ?? []);
-  
+  const displayProducts = useMemo(() => {
+    if (usingCache && cachedProducts) {
+      return cachedProducts;
+    }
+    
+    if (apiProducts) {
+      if (Array.isArray(apiProducts)) {
+        return apiProducts;
+      } else if (apiProducts.products && Array.isArray(apiProducts.products)) {
+        return apiProducts.products;
+      }
+    }
+    
+    return [];
+  }, [usingCache, cachedProducts, apiProducts]);
+
   const numColumns = useMemo(() => {
     if (width >= 1000) return 3;
     if (width >= 700) return 2;
@@ -89,10 +110,27 @@ export default function CategoryScreen({ route }: { route: any }) {
   };
 
   const forceRefresh = async () => {
-    await StorageHelper.getProductsCache(category); 
-    setUsingCache(false);
-    setRetryCount(0);
-    retry();
+    try {
+      await StorageHelper.getProductCache(category);
+      setUsingCache(false);
+      setRetryCount(0);
+      retry();
+    } catch (error) {
+      console.error('Error force refreshing:', error);
+    }
+  };
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await forceRefresh();
+    setRefreshing(false);
+  };
+
+  const handleProductPress = (product: any) => {
+    navigation.navigate("ProductDetail", { 
+      product: product,
+      id: product.id 
+    });
   };
 
   if (!netInfo.isConnected || !netInfo.isInternetReachable) {
@@ -101,17 +139,16 @@ export default function CategoryScreen({ route }: { route: any }) {
     return (
       <View style={styles.center}>
         <Text style={styles.offlineEmoji}>📶</Text>
-        <Text style={styles.offlineTitle}>Anda sedang Offline</Text>
+        <Text style={styles.offlineTitle}>You're Offline</Text>
         
         {hasCache ? (
           <>
             <Text style={styles.offlineText}>
-              Menampilkan {cachedProducts.length} produk dari cache
+              Showing {cachedProducts.length} products from cache
             </Text>
             <TouchableOpacity style={styles.retryButton} onPress={forceRefresh}>
-              <Text style={styles.retryButtonText}>Coba Refresh</Text>
+              <Text style={styles.retryButtonText}>Try Refresh</Text>
             </TouchableOpacity>
-            
 
             <View style={styles.offlineProductList}>
               <FlatList
@@ -126,7 +163,7 @@ export default function CategoryScreen({ route }: { route: any }) {
                   <ProductCard
                     product={item}
                     containerWidth={itemWidth}
-                    onPress={() => navigation.navigate("ProductDetail", { product: item })}
+                    onPress={() => handleProductPress(item)}
                   />
                 )}
                 numColumns={numColumns}
@@ -141,7 +178,7 @@ export default function CategoryScreen({ route }: { route: any }) {
         ) : (
           <>
             <Text style={styles.offlineText}>
-              Tidak dapat memuat produk. Cek koneksi internet Anda.
+              Cannot load products. Check your internet connection.
             </Text>
             <Text style={styles.connectionText}>
               Status: {netInfo.type} | {netInfo.isInternetReachable ? 'Reachable' : 'Unreachable'}
@@ -152,16 +189,16 @@ export default function CategoryScreen({ route }: { route: any }) {
     );
   }
 
-  if (loading && !usingCache) {
+  if (loading && !usingCache && !refreshing) {
     return (
       <View style={styles.center}>
         <ActivityIndicator size="large" color="#1E90FF" />
         <Text style={styles.loadingText}>
-          {usingCache ? "Memuat dari cache..." : "Memuat produk..."}
+          {usingCache ? "Loading from cache..." : "Loading products..."}
         </Text>
         {retryCount > 0 && (
           <Text style={styles.retryText}>
-            Mencoba ulang... ({retryCount}/3)
+            Retrying... ({retryCount}/3)
           </Text>
         )}
       </View>
@@ -174,16 +211,16 @@ export default function CategoryScreen({ route }: { route: any }) {
     return (
       <View style={styles.center}>
         <Text style={styles.errorEmoji}>😢</Text>
-        <Text style={styles.errorTitle}>Gagal Memuat Produk</Text>
+        <Text style={styles.errorTitle}>Failed to Load Products</Text>
         <Text style={styles.errorText}>{String(error)}</Text>
         
         {hasCache ? (
           <>
             <Text style={styles.cacheAvailableText}>
-              📦 Menampilkan {cachedProducts.length} produk dari cache
+              📦 Showing {cachedProducts.length} products from cache
             </Text>
             <TouchableOpacity style={styles.retryButton} onPress={forceRefresh}>
-              <Text style={styles.retryButtonText}>Coba Muat Data Baru</Text>
+              <Text style={styles.retryButtonText}>Try Load New Data</Text>
             </TouchableOpacity>
             
             <View style={styles.offlineProductList}>
@@ -199,7 +236,7 @@ export default function CategoryScreen({ route }: { route: any }) {
                   <ProductCard
                     product={item}
                     containerWidth={itemWidth}
-                    onPress={() => navigation.navigate("ProductDetail", { product: item })}
+                    onPress={() => handleProductPress(item)}
                   />
                 )}
                 numColumns={numColumns}
@@ -216,19 +253,19 @@ export default function CategoryScreen({ route }: { route: any }) {
             {retryCount < 3 ? (
               <TouchableOpacity style={styles.retryButton} onPress={handleRetry}>
                 <Text style={styles.retryButtonText}>
-                  Coba Lagi ({retryCount + 1}/3)
+                  Try Again ({retryCount + 1}/3)
                 </Text>
               </TouchableOpacity>
             ) : (
               <View style={styles.maxRetryContainer}>
                 <Text style={styles.maxRetryText}>
-                  Sudah mencoba 3 kali. Coba lagi nanti.
+                  Already tried 3 times. Please try again later.
                 </Text>
                 <TouchableOpacity 
                   style={styles.retryButton} 
                   onPress={() => setRetryCount(0)}
                 >
-                  <Text style={styles.retryButtonText}>Coba Sekarang</Text>
+                  <Text style={styles.retryButtonText}>Try Now</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -238,13 +275,31 @@ export default function CategoryScreen({ route }: { route: any }) {
     );
   }
 
+  if (displayProducts.length === 0 && !loading) {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.errorEmoji}>📦</Text>
+        <Text style={styles.errorTitle}>No Products Found</Text>
+        <Text style={styles.errorText}>
+          {category === "all" 
+            ? "No products available at the moment." 
+            : `No products found in ${category} category.`
+          }
+        </Text>
+        <TouchableOpacity style={styles.retryButton} onPress={forceRefresh}>
+          <Text style={styles.retryButtonText}>Refresh</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
   return (
     <ErrorBoundary
       fallback={
         <View style={styles.center}>
-          <Text style={styles.errorTitle}>Error di {category} category</Text>
+          <Text style={styles.errorTitle}>Error in {category} category</Text>
           <Text style={styles.errorText}>
-            Terjadi masalah tak terduga. Coba buka kategori lain.
+            An unexpected problem occurred. Try opening another category.
           </Text>
         </View>
       }
@@ -253,10 +308,10 @@ export default function CategoryScreen({ route }: { route: any }) {
         {usingCache && (
           <View style={styles.cacheBanner}>
             <Text style={styles.cacheText}>
-              📦 Menampilkan {displayProducts.length} produk dari cache
+              📦 Showing {displayProducts.length} products from cache
             </Text>
             <TouchableOpacity onPress={forceRefresh}>
-              <Text style={styles.refreshLink}>Muat data terbaru</Text>
+              <Text style={styles.refreshLink}>Load latest data</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -266,7 +321,7 @@ export default function CategoryScreen({ route }: { route: any }) {
           { backgroundColor: netInfo.type === 'wifi' ? '#e8f4fd' : '#fff3cd' }
         ]}>
           <Text style={styles.connectionInfo}>
-            📶 {netInfo.type} | {displayProducts.length} produk
+            📶 {netInfo.type} | {displayProducts.length} products
             {usingCache && ' • 📦 Cache'}
             {retryCount > 0 && ` • Retry: ${retryCount}`}
           </Text>
@@ -284,7 +339,7 @@ export default function CategoryScreen({ route }: { route: any }) {
             <ProductCard
               product={item}
               containerWidth={itemWidth}
-              onPress={() => navigation.navigate("ProductDetail", { product: item })}
+              onPress={() => handleProductPress(item)}
             />
           )}
           numColumns={numColumns}
@@ -296,10 +351,23 @@ export default function CategoryScreen({ route }: { route: any }) {
           initialNumToRender={8}
           maxToRenderPerBatch={12}
           windowSize={11}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              colors={['#1E90FF']}
+              tintColor="#1E90FF"
+            />
+          }
           getItemLayout={(_, index) => {
             const row = Math.floor(index / numColumns);
             return { length: ITEM_HEIGHT, offset: ITEM_HEIGHT * row, index };
           }}
+          ListEmptyComponent={
+            <View style={styles.center}>
+              <Text>No products available</Text>
+            </View>
+          }
         />
       </View>
     </ErrorBoundary>
@@ -349,7 +417,6 @@ const styles = StyleSheet.create({
     color: '#1E90FF',
     fontSize: 12
   },
-
   errorEmoji: {
     fontSize: 50,
     marginBottom: 15
@@ -362,7 +429,7 @@ const styles = StyleSheet.create({
     textAlign: 'center'
   },
   errorText: { 
-    color: "red", 
+    color: "#666", 
     textAlign: "center",
     fontSize: 14,
     marginBottom: 20
@@ -380,7 +447,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginTop: 10
   },
-
   retryButton: {
     backgroundColor: '#1E90FF',
     paddingHorizontal: 20,
@@ -403,7 +469,6 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     textAlign: 'center'
   },
-
   connectionBanner: {
     padding: 10,
     borderBottomWidth: 1,

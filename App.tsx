@@ -1,31 +1,48 @@
-import { NavigationContainer } from "@react-navigation/native";
-import { FavoritesProvider } from "./context/FavoritesContext";
-import { AuthProvider, useAuth } from "./context/AuthContext";
-import { CartProvider } from "./context/CartContext";
-import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import LoginScreen from "./screens/Auth/LoginScreen";
-import DrawerNavigator from "./navigation/drawerNavigator";
-import ErrorBoundary from "./components/ErrorBoundary";
-import { Text } from "react-native";
-import use
+import React from 'react';
+import { NavigationContainer } from '@react-navigation/native';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { CartProvider } from './context/CartContext';
+import { FavoritesProvider } from './context/FavoritesContext';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import LoginScreen from './screens/Auth/LoginScreen';
+import DrawerNavigator from './navigation/drawerNavigator';
+import ProtectedRoute from './components/ProtectedRoute';
 
 const Stack = createNativeStackNavigator();
+
 
 const linking = {
   prefixes: ['ecommerceapp://'],
   config: {
     screens: {
-      App: {
+      Login: 'login',
+      
+      MainApp: {
         screens: {
-          Home: 'Home',
-          ProductDetail: 'product/:id',
-          Profile: 'profile',
+          Home: {
+            screens: {
+              HomeMain: 'home',
+              ProductDetail: 'produk/:id',
+            },
+          },
+          Profile: 'profil',
+          Checkout: 'keranjang',
+          
+          Favorites: 'favorit',
+          Settings: 'pengaturan',
         },
       },
     },
   },
 };
 
+function MainApp() {
+  return (
+    <ProtectedRoute>
+      <DrawerNavigator />
+    </ProtectedRoute>
+  );
+}
 
 function AppNavigator() {
   const { isAuthenticated } = useAuth();
@@ -33,15 +50,9 @@ function AppNavigator() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       {!isAuthenticated ? (
-        <Stack.Screen 
-          name="Login" 
-          component={LoginScreen}
-        />
+        <Stack.Screen name="Login" component={LoginScreen} />
       ) : (
-        <Stack.Screen 
-          name="App" 
-          component={DrawerNavigator}
-        />
+        <Stack.Screen name="MainApp" component={MainApp} />
       )}
     </Stack.Navigator>
   );
@@ -49,19 +60,14 @@ function AppNavigator() {
 
 export default function App() {
   return (
-  <ErrorBoundary>
     <AuthProvider>
       <CartProvider>
         <FavoritesProvider>
-          <NavigationContainer
-            linking={linking}
-            fallback={<Text>Loading...</Text>}
-          >
-            <AppNavigator/>
+          <NavigationContainer linking={linking}>
+            <AppNavigator />
           </NavigationContainer>
         </FavoritesProvider>
       </CartProvider>
-    </AuthProvider> 
-  </ErrorBoundary>
+    </AuthProvider>
   );
 }
