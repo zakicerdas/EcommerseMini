@@ -24,7 +24,7 @@ export default function SettingsScreen() {
   const showUserInfo = () => {
     Alert.alert(
       'User Information',
-      `Name: ${user?.name || 'N/A'}\nEmail: ${user?.email || 'N/A'}`,
+      `Name: ${user?.name || 'N/A'}\nEmail: ${user?.name || 'N/A'}`,
       [{ text: 'OK' }]
     );
   };
@@ -38,7 +38,7 @@ export default function SettingsScreen() {
         <Text style={styles.sectionTitle}>👤 User Information</Text>
         <View style={styles.userInfo}>
           <Text style={styles.userName}>{user?.name || 'Guest User'}</Text>
-          <Text style={styles.userEmail}>{user?.email || 'No email'}</Text>
+          <Text style={styles.userEmail}>{user?.id || 'No id'}</Text>
         </View>
         
         <TouchableOpacity 
@@ -49,7 +49,6 @@ export default function SettingsScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* DEEP LINK TEST SECTION */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>🧪 Deep Link Testing</Text>
         <Text style={styles.sectionDescription}>
@@ -58,17 +57,6 @@ export default function SettingsScreen() {
         <SimpleDeepLinkTester />
       </View>
 
-      {/* APP INFO SECTION */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>📱 App Information</Text>
-        <View style={styles.appInfo}>
-          <Text style={styles.appInfoText}>Version: 1.0.0</Text>
-          <Text style={styles.appInfoText}>Build: 2024.01</Text>
-          <Text style={styles.appInfoText}>Deep Links: Enabled</Text>
-        </View>
-      </View>
-
-      {/* LOGOUT SECTION */}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>⚙️ Account Actions</Text>
         

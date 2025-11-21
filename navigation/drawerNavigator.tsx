@@ -4,8 +4,10 @@ import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
 import BottomTabs from "./BottomTabs";
 import ProfileScreen from "../screens/drawer/ProfileScreen";
 import CheckoutScreen from "../screens/drawer/CheckoutScreen";
+import AddProductScreen from "../screens/home/AddProductScreen"; 
 import { useCart } from "../context/CartContext";
 import { useAuth } from "../context/AuthContext";
+import MyProductsScreen from "../screens/home/MyProductScreen";
 
 const Drawer = createDrawerNavigator();
 
@@ -33,6 +35,21 @@ function CustomDrawerContent({ navigation }: any) {
         <Text style={styles.drawerText}>🏠 Home</Text>
       </TouchableOpacity>
 
+      {/* ✅ TAMBAH MENU ADD PRODUCT */}
+      <TouchableOpacity
+        style={styles.drawerItem}
+        onPress={() => navigation.navigate("AddProduct")}
+      >
+        <Text style={styles.drawerText}>➕ Add Product</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={styles.drawerItem}
+        onPress={() => navigation.navigate("MyProducts")}
+      >
+        <Text style={styles.drawerText}>📦 My Products</Text>
+      </TouchableOpacity>
+
       <TouchableOpacity
         style={styles.drawerItem}
         onPress={() => navigation.navigate("Profile")}
@@ -46,7 +63,7 @@ function CustomDrawerContent({ navigation }: any) {
       >
         <View style={styles.cartItem}>
           <Text style={styles.drawerText}>🛒 Checkout</Text>
-          {totalItems > 0 && ( // ✅ PAKAI VARIABLE YANG AMAN
+          {totalItems > 0 && (
             <View style={styles.badge}>
               <Text style={styles.badgeText}>{totalItems}</Text>
             </View>
@@ -64,7 +81,6 @@ function CustomDrawerContent({ navigation }: any) {
 function HeaderLeftWithCartAndMenu({ navigation }: any) {
   const { getTotalItems } = useCart();
   
-  // ✅ SAFETY CHECK - JIKA getTotalItems MASIH UNDEFINED
   const totalItems = getTotalItems ? getTotalItems() : 0;
 
   return (
@@ -78,7 +94,7 @@ function HeaderLeftWithCartAndMenu({ navigation }: any) {
       </TouchableOpacity>
 
       {/* Cart Badge dengan Safety Check */}
-      {totalItems > 0 && ( // ✅ PAKAI VARIABLE YANG AMAN
+      {totalItems > 0 && (
         <View style={styles.headerBadge}>
           <Text style={styles.headerBadgeText}>{totalItems}</Text>
         </View>
@@ -115,6 +131,27 @@ export default function DrawerNavigator() {
           headerLeft: () => <HeaderLeftWithCartAndMenu navigation={navigation} />
         })}
       />
+      
+      {/* ✅ TAMBAH SCREEN ADD PRODUCT */}
+      <Drawer.Screen 
+        name="AddProduct" 
+        component={AddProductScreen}
+        options={({ navigation }) => ({ 
+          title: "Add New Product",
+          headerLeft: () => <HeaderLeftWithCartAndMenu navigation={navigation} />
+        })}
+      />
+      
+      {/* ✅ TAMBAH SCREEN MY PRODUCTS */}
+      <Drawer.Screen 
+        name="MyProducts" 
+        component={MyProductsScreen}
+        options={({ navigation }) => ({ 
+          title: "My Products",
+          headerLeft: () => <HeaderLeftWithCartAndMenu navigation={navigation} />
+        })}
+      />
+      
       <Drawer.Screen 
         name="Profile" 
         component={ProfileScreen}

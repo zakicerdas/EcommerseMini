@@ -22,7 +22,7 @@ export default function ProductCard({ product, containerWidth, onPress }: Props)
       <TouchableOpacity activeOpacity={0.9} style={styles.touchable} onPress={onPress}>
         <View style={styles.row}>
           <Image
-            source={{ uri: product.image }}
+            source={{ uri: product.images[0] }}
             style={[styles.image, { width: imageSize, height: imageSize, borderRadius: 8 }]}
             resizeMode="contain"
           />

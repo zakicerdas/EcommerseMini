@@ -71,7 +71,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  // ✅ DITAMBAHKAN: Fungsi checkToken untuk ProtectedRoute
   const checkToken = async (): Promise<void> => {
     await checkTokenValidity();
   };
@@ -127,7 +126,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       login, 
       logout,
       checkTokenValidity,
-      checkToken // ✅ DITAMBAHKAN
+      checkToken
     }}>
       {children}
     </AuthContext.Provider>

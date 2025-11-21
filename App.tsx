@@ -1,5 +1,5 @@
 import React from 'react';
-import { NavigationContainer } from '@react-navigation/native';
+import { LinkingOptions, NavigationContainer } from '@react-navigation/native';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import { FavoritesProvider } from './context/FavoritesContext';
@@ -11,8 +11,8 @@ import ProtectedRoute from './components/ProtectedRoute';
 const Stack = createNativeStackNavigator();
 
 
-const linking = {
-  prefixes: ['ecommerceapp://'],
+const linking: LinkingOptions<any> = {
+  prefixes: ['https://ecommerceapp://'],
   config: {
     screens: {
       Login: 'login',
@@ -63,7 +63,8 @@ export default function App() {
     <AuthProvider>
       <CartProvider>
         <FavoritesProvider>
-          <NavigationContainer linking={linking}>
+          <NavigationContainer 
+          linking={linking}>
             <AppNavigator />
           </NavigationContainer>
         </FavoritesProvider>

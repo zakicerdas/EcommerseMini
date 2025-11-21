@@ -149,7 +149,7 @@ export default function ProductDetail() {
       </View>
 
       <Image
-        source={{ uri: product.image }}
+        source={{ uri: product.images[0] }}
         style={styles.image}
         resizeMode="contain"
       />

@@ -125,7 +125,7 @@ export default function CheckoutScreen() {
         {cartItems.map((item) => (
           <View key={item.product.id} style={styles.cartItem}>
             <Image
-              source={{ uri: item.product.image }}
+              source={{ uri: item.product.images[0] }}
               style={styles.productImage}
               resizeMode="contain"
             />
