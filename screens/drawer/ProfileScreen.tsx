@@ -1,6 +1,7 @@
 import React from "react";
 import { View, Text, StyleSheet, ScrollView } from "react-native";
 import { useAuth } from "../../context/AuthContext";
+import CheckSensor from "../../components/checkSensor";
 
 export default function ProfileScreen() {
   const { user } = useAuth();
@@ -17,12 +18,7 @@ export default function ProfileScreen() {
       </View>
 
       <View style={styles.infoCard}>
-        <Text style={styles.label}>Email</Text>
-        <Text style={styles.value}>{user?.email}</Text>
-      </View>
-
-      <View style={styles.infoCard}>
-        <Text style={styles.label}>User ID</Text>
+        <Text style={styles.label}>ID</Text>
         <Text style={styles.value}>{user?.id}</Text>
       </View>
 
@@ -35,7 +31,12 @@ export default function ProfileScreen() {
           - Address management
         </Text>
       </View>
+
+      <View style={{ marginTop: 30 }}>
+        <CheckSensor />
+      </View>
     </ScrollView>
+
   );
 }
 

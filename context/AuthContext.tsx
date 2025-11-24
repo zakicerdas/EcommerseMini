@@ -12,7 +12,9 @@ interface AuthContextType {
   login: (token: string, userData: User) => Promise<boolean>;
   logout: () => Promise<void>;
   checkTokenValidity: () => Promise<boolean>;
-  checkToken: () => Promise<void>; // ✅ DITAMBAHKAN
+  checkToken: () => Promise<void>;
+  biometricLogin: () => Promise<boolean>;
+  clearBiometricCredentials: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -30,42 +32,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const token = await StorageHelper.getAuthToken();
       const expiredAt = await StorageHelper.getTokenExpiry();
       
-      console.log('🔐 Token check:', { 
-        hasToken: !!token, 
-        expiredAt 
-      });
-
       if (!token) {
         setIsAuthenticated(false);
         setUser(null);
         return false;
       }
 
-      // Check token expiry (uncomment jika perlu)
-      /*
       if (expiredAt && Date.now() > parseInt(expiredAt)) {
-        console.log('❌ Token expired, logging out...');
         await logout();
         return false;
       }
-      */
 
       const userData = await StorageHelper.getUserData();
-      console.log('🔐 User data from storage:', userData);
 
       if (userData && userData.id && userData.name) {
         setIsAuthenticated(true);
         setUser(userData);
-        console.log('✅ Token valid, user authenticated:', userData.name);
         return true;
       } else {
-        console.log('❌ Invalid user data in storage');
         await logout();
         return false;
       }
 
     } catch (error) {
-      console.error('❌ Error checking token validity:', error);
       await logout();
       return false;
     }
@@ -77,17 +66,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const login = async (token: string, userData: User): Promise<boolean> => {
     try {
+      if (!token) {
+        return false;
+      }
+
       if (!userData || !userData.id || !userData.name) {
-        console.error('❌ Invalid user data provided to login:', userData);
         return false;
       }
       
-      const expiredAt = Date.now() + (60 * 60 * 1000); // 1 hour
-      
-      console.log('🔐 Login attempt:', { 
-        user: userData.name,
-        expiredAt: new Date(expiredAt) 
-      });
+      const expiredAt = Date.now() + (60 * 60 * 1000);
 
       const tokenSuccess = await StorageHelper.saveAuthToken(token);
       const expirySuccess = await StorageHelper.saveTokenExpiry(expiredAt.toString());
@@ -96,26 +83,82 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (tokenSuccess && expirySuccess && userSuccess) {
         setIsAuthenticated(true);
         setUser(userData);
-        console.log('✅ Login successful, user:', userData.name);
         return true;
+      } else {
+        await StorageHelper.clearAuthData();
+        return false;
       }
       
-      return false;
-      
     } catch (error) {
-      console.error('❌ Login error:', error);
+      await StorageHelper.clearAuthData();
       return false;
     }
   };
 
+  const biometricLogin = async (): Promise<boolean> => {
+    try {
+      const credentials = await StorageHelper.getLoginCredentials();
+      
+      if (!credentials) {
+        return false;
+      }
+
+      const response = await fetch('https://dummyjson.com/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: credentials.username.trim(),
+          password: credentials.password,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Biometric login failed');
+      }
+
+      const userData = {
+        id: data.id?.toString() || '1',
+        name: `${data.firstName || ''} ${data.lastName || ''}`.trim() || credentials.username,
+      };
+
+      const success = await login(data.accessToken, userData);
+      
+      if (success) {
+        return true;
+      } else {
+        throw new Error('Biometric login function failed');
+      }
+
+    } catch (error: any) {
+      const credentials = await StorageHelper.getLoginCredentials();
+      if (credentials) {
+        const fallbackUserData = {
+          id: '1',
+          name: credentials.username || 'Demo User',
+        };
+        
+        const fallbackSuccess = await login('biometric_token_' + Date.now(), fallbackUserData);
+        return fallbackSuccess;
+      }
+      
+      return false;
+    }
+  };
+
+  const clearBiometricCredentials = async (): Promise<void> => {
+    await StorageHelper.clearLoginCredentials();
+  };
+
   const logout = async () => {
     try {
-      await StorageHelper.clearAllData();
       setIsAuthenticated(false);
       setUser(null);
-      console.log('✅ Logout successful');
+      await StorageHelper.clearAuthData();
     } catch (error) {
-      console.error('❌ Logout error:', error);
+      setIsAuthenticated(false);
+      setUser(null);
     }
   };
 
@@ -126,7 +169,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       login, 
       logout,
       checkTokenValidity,
-      checkToken
+      checkToken,
+      biometricLogin,
+      clearBiometricCredentials
     }}>
       {children}
     </AuthContext.Provider>
